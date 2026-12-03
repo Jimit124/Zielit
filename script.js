@@ -140,7 +140,7 @@ const isTouch = window.matchMedia('(hover: none)').matches;
 // Subtle 3D tilt on capability / industry / perspective cards
 (function tiltCards() {
   if (prefersReducedMotion || isTouch) return;
-  const cards = document.querySelectorAll('.svc-card, .ind-card, .persp-card');
+  const cards = document.querySelectorAll('.svc-card, .ind-card, .persp-card, .play-card');
   cards.forEach((card) => {
     card.addEventListener('mousemove', (e) => {
       const rect = card.getBoundingClientRect();
@@ -149,6 +149,8 @@ const isTouch = window.matchMedia('(hover: none)').matches;
       const rotateX = (-y * 6).toFixed(2);
       const rotateY = (x * 8).toFixed(2);
       card.style.transform = `perspective(900px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-6px)`;
+      card.style.setProperty('--mx', ((x + 0.5) * 100).toFixed(1) + '%');
+      card.style.setProperty('--my', ((y + 0.5) * 100).toFixed(1) + '%');
     });
     card.addEventListener('mouseleave', () => {
       card.style.transform = '';
@@ -207,4 +209,26 @@ const isTouch = window.matchMedia('(hover: none)').matches;
 
   legacyStats.forEach((el) => statIo.observe(el));
   dataStats.forEach((el) => statIo.observe(el));
+})();
+
+
+// Scroll parallax for floating depth layers ([data-speed]).
+(function parallaxLayers() {
+  if (prefersReducedMotion) return;
+  const layers = [...document.querySelectorAll('[data-speed]')];
+  if (!layers.length) return;
+  let ticking = false;
+  const update = () => {
+    const vh = window.innerHeight;
+    layers.forEach((el) => {
+      const host = el.parentElement.getBoundingClientRect();
+      if (host.bottom < -200 || host.top > vh + 200) return;
+      const offset = (host.top + host.height / 2 - vh / 2) * parseFloat(el.dataset.speed);
+      el.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
+    });
+    ticking = false;
+  };
+  window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  window.addEventListener('resize', update);
+  update();
 })();
