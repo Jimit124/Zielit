@@ -1,3 +1,4 @@
+const LEAD_LOG_URL = 'https://script.google.com/macros/s/AKfycbwgUL1V2K5C0FM-BGTQpb_YoWSAHtX8Eeh_Kr8yJhzaCRvUTDyYOK87IL4Zjuf86X61aA/exec';
 // Year
 document.getElementById('year').textContent = new Date().getFullYear();
 
@@ -78,6 +79,13 @@ if (form) {
 
       if (!res.ok) throw new Error('Bad response');
 
+      // Also log the lead to the private Zielit lead sheet (fire-and-forget; never blocks the form).
+      try {
+        const body = new URLSearchParams();
+        ['name', 'email', 'company', 'channel', 'message', '_honey'].forEach((k) => body.append(k, String(data.get(k) || '')));
+        body.append('page', location.pathname);
+        fetch(LEAD_LOG_URL, { method: 'POST', mode: 'no-cors', body });
+      } catch (e) { /* ignore */ }
       if (window.zielitTrack) window.zielitTrack('generate_lead', { form: 'contact', channel: String(data.get('channel') || '') });
       form.reset();
       formNote.style.display = 'none';
