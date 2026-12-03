@@ -44,6 +44,8 @@ revealEls.forEach(el => {
 // every page now that the site is multi-page.
 const form = document.getElementById('contactForm');
 if (form) {
+  window.__formLoadedAt = Date.now();
+  const errDefault = document.getElementById('formError').innerHTML;
   const submitBtn = document.getElementById('submitBtn');
   const formNote = document.getElementById('formNote');
   const formSuccess = document.getElementById('formSuccess');
@@ -52,6 +54,16 @@ if (form) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     formError.style.display = 'none';
+
+    // Anti-spam: honeypot, time-on-page, and link/length checks. Suspected bots
+    // get a normal-looking success message and nothing is sent.
+    const fake = () => { form.reset(); formNote.style.display = 'none'; formSuccess.style.display = 'block'; };
+    const msg = (form.message && form.message.value || '').trim();
+    const links = (msg.match(/https?:\/\/|www\./gi) || []).length;
+    const tooFast = Date.now() - (window.__formLoadedAt || 0) < 4000;
+    if ((form._honey && form._honey.value) || tooFast || links > 1 || /\b(seo services|backlinks?|crypto|casino|viagra|guest post)\b/i.test(msg)) { fake(); return; }
+    if (msg.length < 15) { formError.textContent = 'Please tell us a little more about your goal (a sentence or two).'; formError.style.display = 'block'; return; }
+
     submitBtn.disabled = true;
     submitBtn.textContent = 'Sending…';
 
@@ -91,6 +103,7 @@ if (form) {
       window.location.href = `mailto:info@zielit.com?subject=${subject}&body=${body}`;
       submitBtn.textContent = 'Send message';
       submitBtn.disabled = false;
+      formError.innerHTML = errDefault;
       formError.style.display = 'block';
     }
   });

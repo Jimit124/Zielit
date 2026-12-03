@@ -107,8 +107,9 @@
         <!-- FormSubmit.co config -->
         <input type="hidden" name="_subject" value="New enquiry from zielit.com">
         <input type="hidden" name="_template" value="table">
-        <input type="hidden" name="_captcha" value="false">
-        <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off">
+        <input type="hidden" name="_captcha" value="true">
+        <input type="text" name="_honey" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <input type="hidden" name="_loaded" id="formLoaded" value="">
 
         <button type="submit" class="btn btn-primary" id="submitBtn">Send message</button>
         <p class="form-note" id="formNote">Your message goes straight to info@zielit.com.</p>
