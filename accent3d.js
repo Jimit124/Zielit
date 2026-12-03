@@ -1,6 +1,6 @@
 /* ==========================================================================
    ZIELIT — small 3D accents (Three.js, self-hosted)
-   - Any <div class="accent3d" data-shape="hub|shield|bars|globe|envelope|neural|pulse">
+   - Any <div class="accent3d" data-shape="hub|shield|bars|globe|envelope|neural|pulse|lock">
      becomes a live WebGL tile.
    - On inner pages with an <h1> and no manual tile, one is injected beside
      the page header, with a shape chosen from the file name.
@@ -140,6 +140,18 @@ const shapes = {
     return (t) => { g.rotation.y = t * 0.35; nodes.forEach((n, i) => n.scale.setScalar(1 + Math.sin(t * 2 + i) * 0.35)); };
   },
 
+  lock(g) {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 0.8), new THREE.MeshStandardMaterial({ color: COL.soft, roughness: 0.28, metalness: 0.7, emissive: COL.ember, emissiveIntensity: 0.18 }));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.5, 1.1, 0.8)), mats.line(COL.chalk, 0.85));
+    const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.09, 12, 40, Math.PI), mats.solid(COL.cob, 0.7));
+    shackle.position.y = 0.55;
+    const key = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.32, 20), mats.solid(COL.ember, 1)); key.rotation.x = Math.PI / 2; key.position.z = 0.42;
+    const grp = new THREE.Group(); grp.add(body, edge, shackle, key); g.add(grp);
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.01, 6, 100), mats.solid(COL.cob, 0.7));
+    const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.01, 6, 100), mats.solid(COL.ember, 0.6)); g.add(r1, r2);
+    return (t) => { grp.rotation.y = Math.sin(t * 0.6) * 0.6; grp.position.y = Math.sin(t) * 0.08; shackle.position.y = 0.55 + (Math.sin(t * 1.4) + 1) * 0.04; r1.rotation.x = 1.2 + t * 0.2; r2.rotation.y = t * 0.25; r2.rotation.x = 0.6; };
+  },
+
   pulse(g) {
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 24), mats.solid(COL.ember, 0.9)); g.add(core);
     const rings = []; for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 6, 90), mats.solid(i % 2 ? COL.cob : COL.ember, 1)); g.add(r); rings.push(r); }
@@ -188,5 +200,11 @@ function mount(el) {
 }
 
 if (webgl()) {
-  try { inject(); document.querySelectorAll(".accent3d").forEach(mount); } catch (e) { /* decorative only */ }
+  try {
+    inject();
+    const lazy = new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting && !e.target.dataset.mounted) { e.target.dataset.mounted = "1"; lazy.unobserve(e.target); try { mount(e.target); } catch (err) { /* decorative */ } }
+    }), { rootMargin: "300px" });
+    document.querySelectorAll(".accent3d").forEach((el) => lazy.observe(el));
+  } catch (e) { /* decorative only */ }
 }
