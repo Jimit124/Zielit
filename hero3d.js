@@ -38,9 +38,9 @@ async function init(host) {
   const key = new THREE.PointLight(C.ember, 40, 30, 1.6);
   key.position.set(0, 0, 0);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(C.cobaltSoft, 1.1);
-  rim.position.set(-6, 5, 6);
-  scene.add(rim);
+  const rimLight = new THREE.DirectionalLight(C.cobaltSoft, 1.1);
+  rimLight.position.set(-6, 5, 6);
+  scene.add(rimLight);
 
   const rig = new THREE.Group();
   scene.add(rig);
@@ -73,49 +73,95 @@ async function init(host) {
     if (g.letterSpacing !== undefined) g.letterSpacing = "2px";
     g.fillText(text, w / 2, h / 2);
     const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false }));
+    s.renderOrder = 10;
     s.scale.set(w / 100 * 1.25, h / 100 * 1.25, 1);
     return s;
   }
 
-  // --- hub ------------------------------------------------------------------
+  // --- shape helpers ---------------------------------------------------------
+  function rr(w, h, r) {
+    const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+    s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+    s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+    s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+    return s;
+  }
+  const ext = (shape, depth) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: 10 });
+  const mat = (color, e = 0.15, rough = 0.4, metal = 0.15) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: e, roughness: rough, metalness: metal });
+  const part = (geo, m, x = 0, y = 0, z = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = rz; return o; };
+
+  // --- hub: a megaphone broadcasting campaign waves -----------------------------
   const hub = new THREE.Group();
   rig.add(hub);
-  const core = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.78, 2),
-    new THREE.MeshStandardMaterial({ color: C.ember, emissive: C.ember, emissiveIntensity: 0.65, roughness: 0.35, metalness: 0.2, flatShading: true })
-  );
-  hub.add(core);
-  const cage = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(1.12, 1),
-    new THREE.MeshBasicMaterial({ color: C.cobaltSoft, wireframe: true, transparent: true, opacity: 0.4 })
-  );
-  hub.add(cage);
-  const cage2 = new THREE.Mesh(
-    new THREE.OctahedronGeometry(1.5, 0),
-    new THREE.MeshBasicMaterial({ color: C.ember, wireframe: true, transparent: true, opacity: 0.16 })
-  );
-  hub.add(cage2);
-  const hubGlow = glow(C.ember, 5.2, 0.55);
+  const mega = new THREE.Group();
+  const emberM = mat(C.ember, 0.55, 0.35, 0.2), chalkM = mat(C.chalk, 0.12, 0.4, 0.1), cobM = mat(C.cobaltSoft, 0.4, 0.35, 0.3);
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.24, 1.3, 40), emberM);
+  cone.rotation.z = -Math.PI / 2; cone.position.x = 0.35;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.06, 14, 56), cobM);
+  rim.rotation.y = Math.PI / 2; rim.position.x = 1.0;
+  const back = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.55, 28), chalkM);
+  back.rotation.z = -Math.PI / 2; back.position.x = -0.5;
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.55, 0.2), cobM);
+  handle.position.set(-0.1, -0.62, 0); handle.rotation.z = 0.25;
+  mega.add(cone, rim, back, handle);
+  mega.position.x = -0.55; mega.scale.setScalar(1.25);
+  hub.add(mega);
+  const hubGlow = glow(C.ember, 5.2, 0.5);
   hub.add(hubGlow);
 
-  // --- orbits ---------------------------------------------------------------
-  function ring(radius, color, opacity, tiltX, tiltZ) {
-    const pts = [];
-    for (let i = 0; i <= 160; i++) { const a = (i / 160) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius)); }
-    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, transparent: true, opacity }));
-    l.rotation.set(tiltX, 0, tiltZ);
-    return l;
-  }
-  const ringA = ring(3.6, C.chalk, 0.16, 0.0, 0.0);
-  const ringB = ring(4.5, C.cobaltSoft, 0.14, 0.9, 0.35);
-  const ringC = ring(2.5, C.ember, 0.12, -0.7, -0.5);
-  rig.add(ringA, ringB, ringC);
+  // broadcast waves leaving the megaphone mouth
+  const waves = [0, 1, 2].map((i) => {
+    const w = new THREE.Mesh(
+      new THREE.TorusGeometry(1, 0.035, 8, 56, 1.9),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? C.cobaltSoft : C.ember, transparent: true, opacity: 0.8, depthWrite: false })
+    );
+    w.rotation.z = -0.95;
+    w.position.x = 0.95;
+    hub.add(w);
+    return { w, off: i / 3 };
+  });
 
-  // --- nodes ----------------------------------------------------------------
+  // --- channel tiles (app-icon style, each with its own marketing glyph) ------------
+  function iconFor(name, accent) {
+    const g = new THREE.Group();
+    const A = mat(accent, 0.7, 0.35, 0.2), W = mat(C.chalk, 0.18, 0.4, 0.1), D = mat(C.void, 0.0, 0.6, 0.2), B = mat(C.cobaltSoft, 0.45, 0.35, 0.2);
+    if (name === "EMAIL") {
+      g.add(part(ext(rr(0.68, 0.46, 0.06), 0.05), W, 0, 0, 0));
+      const tri = new THREE.Shape(); tri.moveTo(-0.34, 0.23); tri.lineTo(0.34, 0.23); tri.lineTo(0, -0.07); tri.closePath();
+      g.add(part(ext(tri, 0.02), A, 0, 0, 0.065));
+    } else if (name === "PHONE") {
+      g.add(part(ext(rr(0.38, 0.66, 0.08), 0.06), W));
+      g.add(part(ext(rr(0.3, 0.5, 0.04), 0.02), D, 0, 0.02, 0.07));
+      g.add(part(ext(rr(0.2, 0.06, 0.02), 0.02), A, 0, 0.12, 0.1));
+      g.add(part(ext(rr(0.14, 0.06, 0.02), 0.02), B, -0.03, 0.0, 0.1));
+    } else if (name === "DM") {
+      g.add(part(ext(rr(0.72, 0.48, 0.12), 0.05), W, 0, 0.05));
+      const tail = new THREE.Shape(); tail.moveTo(-0.24, -0.18); tail.lineTo(-0.04, -0.18); tail.lineTo(-0.3, -0.38); tail.closePath();
+      g.add(part(ext(tail, 0.05), W));
+      [-0.18, 0, 0.18].forEach((x) => g.add(part(new THREE.SphereGeometry(0.052, 14, 14), A, x, 0.05, 0.1)));
+    } else if (name === "AI") {
+      const star = (o, ii) => { const s = new THREE.Shape(); for (let k = 0; k < 8; k++) { const r = k % 2 ? ii : o, a = (k * Math.PI) / 4 + Math.PI / 2; k ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); return s; };
+      g.add(part(ext(star(0.36, 0.09), 0.06), A, -0.05, -0.03));
+      const small = part(ext(star(0.17, 0.045), 0.05), B, 0.25, 0.25); g.add(small);
+    } else if (name === "PRIVACY") {
+      const s = new THREE.Shape(); s.moveTo(0, 0.38); s.lineTo(0.3, 0.28); s.lineTo(0.3, 0); s.bezierCurveTo(0.3, -0.2, 0.15, -0.32, 0, -0.4); s.bezierCurveTo(-0.15, -0.32, -0.3, -0.2, -0.3, 0); s.lineTo(-0.3, 0.28); s.closePath();
+      g.add(part(ext(s, 0.06), W));
+      g.add(part(new THREE.BoxGeometry(0.14, 0.06, 0.04), A, -0.1, -0.03, 0.09, -Math.PI / 4));
+      g.add(part(new THREE.BoxGeometry(0.3, 0.06, 0.04), A, 0.04, 0.02, 0.09, 0.83));
+    } else { // GOVERN: checklist clipboard
+      g.add(part(ext(rr(0.5, 0.68, 0.06), 0.05), W));
+      g.add(part(new THREE.BoxGeometry(0.2, 0.09, 0.05), A, 0, 0.32, 0.06));
+      [0.1, -0.04, -0.18].forEach((y, i) => { g.add(part(new THREE.BoxGeometry(0.06, 0.06, 0.03), A, -0.14, y, 0.07)); g.add(part(new THREE.BoxGeometry(0.22, 0.04, 0.03), i === 2 ? B : D, 0.07, y, 0.07)); });
+    }
+    g.position.z = 0.16;
+    return g;
+  }
+
   const names = ["EMAIL", "PHONE", "DM", "AI", "PRIVACY", "GOVERN"];
   const nodes = [];
-  const R = 3.6;
+  const R = 3.8;
   names.forEach((name, i) => {
     const a = (i / names.length) * Math.PI * 2 - Math.PI / 2;
     const y = Math.sin(i * 1.7) * 0.55;
@@ -123,31 +169,25 @@ async function init(host) {
     const accent = i % 2 === 0 ? C.ember : C.cobaltSoft;
 
     const g = new THREE.Group(); g.position.copy(pos);
-    const orb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.46, 40, 40),
-      new THREE.MeshStandardMaterial({ color: C.voidSoft, roughness: 0.28, metalness: 0.65, emissive: accent, emissiveIntensity: 0.3 })
-    );
-    const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.64, 0.012, 8, 72),
-      new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.75 })
-    );
-    const halo2 = halo.clone(); halo2.scale.setScalar(1.25); halo2.material = halo.material.clone(); halo2.material.opacity = 0.25;
-    const g1 = glow(accent, 2.1, 0.32);
-    const lab = label(name); lab.position.set(0, -1.15, 0);
-    g.add(orb, halo, halo2, g1, lab);
+    const tile = part(ext(rr(1.05, 1.05, 0.26), 0.14), new THREE.MeshStandardMaterial({ color: C.voidSoft, roughness: 0.35, metalness: 0.5, emissive: accent, emissiveIntensity: 0.16 }), 0, 0, 0);
+    const edge = part(ext(rr(1.12, 1.12, 0.29), 0.04), new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.55 }), 0, 0, -0.04);
+    const g1 = glow(accent, 2.3, 0.28);
+    const lab = label(name); lab.position.set(0, -0.98, 0.2);
+    g.add(edge, tile, iconFor(name, accent), g1, lab);
     rig.add(g);
-    nodes.push({ g, halo, halo2, orb, base: pos.clone(), phase: i * 1.1, accent });
+    nodes.push({ g, tile, base: pos.clone(), phase: i * 1.1, accent });
 
-    // link to hub
+    // dashed link to the megaphone
     const line = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), pos]),
-      new THREE.LineBasicMaterial({ color: C.chalk, transparent: true, opacity: 0.2 })
+      new THREE.LineDashedMaterial({ color: C.chalk, transparent: true, opacity: 0.28, dashSize: 0.14, gapSize: 0.12 })
     );
+    line.computeLineDistances();
     rig.add(line);
 
-    // traveling pulses (two per link, opposite phase, in/out)
+    // outbound campaign pulses (ember/cobalt) and inbound leads (green)
     nodes[i].pulses = [0, 0.5].map((off, k) => {
-      const p = glow(k ? C.cobaltSoft : accent, 0.9, 0.95);
+      const p = glow(k ? C.signal : accent, k ? 0.8 : 0.95, 0.95);
       rig.add(p);
       return { sprite: p, off, dir: k ? -1 : 1 };
     });
@@ -212,21 +252,23 @@ async function init(host) {
     particles.rotation.y = -t * 0.025;
     particles.material.opacity = 0.7 * e;
 
-    core.rotation.y = t * 0.6; core.rotation.x = t * 0.3;
-    cage.rotation.y = -t * 0.35; cage.rotation.z = t * 0.2;
-    cage2.rotation.x = t * 0.18; cage2.rotation.y = t * 0.25;
-    const beat = 1 + Math.sin(t * 2.4) * 0.05;
-    core.scale.setScalar(beat);
-    hubGlow.material.opacity = 0.5 + Math.sin(t * 2.4) * 0.12;
+    hub.rotation.y = -rig.rotation.y - 0.5 + Math.sin(t * 0.5) * 0.3;
+    hub.rotation.x = -rig.rotation.x * 0.6;
+    mega.rotation.z = Math.sin(t * 1.2) * 0.03;
+    const beat = 1 + Math.sin(t * 2.4) * 0.03;
+    mega.scale.setScalar(1.25 * beat);
+    hubGlow.material.opacity = 0.45 + Math.sin(t * 2.4) * 0.1;
     key.intensity = 36 + Math.sin(t * 2.4) * 6;
-
-    ringA.rotation.y = t * 0.1; ringB.rotation.y = -t * 0.07; ringC.rotation.y = t * 0.12;
+    waves.forEach((wv) => {
+      const u = (t * 0.45 + wv.off) % 1;
+      wv.w.scale.setScalar(0.5 + u * 2.4);
+      wv.w.material.opacity = 0.85 * Math.sin(Math.min(1, u * 1.15) * Math.PI);
+    });
 
     nodes.forEach((n) => {
       n.g.position.y = n.base.y + Math.sin(t * 0.9 + n.phase) * 0.14;
-      n.halo.rotation.x = t * 0.8 + n.phase; n.halo.rotation.y = t * 0.5;
-      n.halo2.rotation.x = -t * 0.5; n.halo2.rotation.z = t * 0.7 + n.phase;
-      n.orb.material.emissiveIntensity = 0.28 + (Math.sin(t * 1.6 + n.phase) + 1) * 0.1;
+      n.g.rotation.y = -rig.rotation.y + Math.sin(t * 0.7 + n.phase) * 0.18;
+      n.tile.material.emissiveIntensity = 0.14 + (Math.sin(t * 1.6 + n.phase) + 1) * 0.07;
       n.pulses.forEach((p) => {
         let u = (t * 0.32 + p.off + n.phase * 0.17) % 1; if (p.dir < 0) u = 1 - u;
         tmp.copy(n.g.position).multiplyScalar(u);
