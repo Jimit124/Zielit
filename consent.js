@@ -5,7 +5,7 @@
    ========================================================================== */
 (function () {
   var TAGS = {
-    ga4: "",        // Google Analytics 4 Measurement ID, e.g. "G-XXXXXXXXXX"
+    ga4: "G-0TXWJJ8RGD", // Google Analytics 4 Measurement ID (admin@zielit.com account)
     gtm: "",        // Google Tag Manager container ID, e.g. "GTM-XXXXXXX"
     linkedin: "",   // LinkedIn Insight partner ID, e.g. "1234567"
     meta: ""        // Meta Pixel ID, e.g. "123456789012345"
