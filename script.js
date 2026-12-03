@@ -78,6 +78,7 @@ if (form) {
 
       if (!res.ok) throw new Error('Bad response');
 
+      if (window.zielitTrack) window.zielitTrack('generate_lead', { form: 'contact', channel: String(data.get('channel') || '') });
       form.reset();
       formNote.style.display = 'none';
       formSuccess.style.display = 'block';
