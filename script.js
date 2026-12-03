@@ -140,7 +140,7 @@ const isTouch = window.matchMedia('(hover: none)').matches;
 // Subtle 3D tilt on capability / industry / perspective cards
 (function tiltCards() {
   if (prefersReducedMotion || isTouch) return;
-  const cards = document.querySelectorAll('.svc-card, .ind-card, .persp-card, .play-card');
+  const cards = document.querySelectorAll('.svc-card, .ind-card, .persp-card, .play-card, .related a.card');
   cards.forEach((card) => {
     card.addEventListener('mousemove', (e) => {
       const rect = card.getBoundingClientRect();
@@ -231,4 +231,39 @@ const isTouch = window.matchMedia('(hover: none)').matches;
   window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
   window.addEventListener('resize', update);
   update();
+})();
+
+
+// Table of contents (articles + service pages) and reading time.
+(function readingAids() {
+  const wrap = document.querySelector('.prose-wrap');
+  const prose = wrap && wrap.querySelector('.prose');
+  if (!prose) return;
+  const hs = [...prose.querySelectorAll('h2')];
+  const words = (prose.textContent || '').trim().split(/\s+/).length;
+  const lead = document.querySelector('.page-hero .lead');
+  if (lead && words > 250 && !document.querySelector('.hero-dark')) {
+    const rt = document.createElement('span');
+    rt.className = 'read-time';
+    rt.textContent = Math.max(1, Math.round(words / 220)) + ' min read';
+    lead.insertAdjacentElement('afterend', rt);
+  }
+  if (hs.length < 3) return;
+  const toc = document.createElement('aside');
+  toc.className = 'toc';
+  toc.setAttribute('aria-label', 'On this page');
+  toc.innerHTML = '<h4>On this page</h4>';
+  hs.forEach((h, i) => {
+    if (!h.id) h.id = 'sec-' + (i + 1);
+    const a = document.createElement('a');
+    a.href = '#' + h.id; a.textContent = h.textContent;
+    toc.appendChild(a);
+  });
+  prose.insertAdjacentElement('afterend', toc);
+  wrap.classList.add('has-toc');
+  const links = [...toc.querySelectorAll('a')];
+  const spy = new IntersectionObserver((es) => {
+    es.forEach((e) => { if (e.isIntersecting) links.forEach((l) => l.classList.toggle('on', l.hash === '#' + e.target.id)); });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  hs.forEach((h) => spy.observe(h));
 })();
